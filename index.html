@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EarnPro - User App</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+
+    <!-- FIREBASE SDK (Version 8 Compat) -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <!-- MONETAG ADS SCRIPT -->
+    <script src='//libtl.com/sdk.js' data-zone='10577774' data-sdk='show_10577774'></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Outfit', 'sans-serif'] },
+                    colors: { dark: '#0f172a', card: '#1e293b', primary: '#6366f1' }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background: #0f172a; color: white; font-family: 'Outfit', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .glass { background: rgba(30, 41, 59, 0.8); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+        .page { position: fixed; inset: 0; background: #0f172a; transform: translateX(100%); transition: 0.3s; z-index: 50; overflow-y: auto; }
+        .page.active { transform: translateX(0); }
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid #6366f1; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        /* Ad loading overlay */
+        #ad-loading { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 9999; align-items: center; justify-content: center; flex-direction: column; }
+    </style>
+</head>
+<body>
+
+    <!-- Firebase Config & Logic -->
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDKHb3fazkjfMUipRQM0VQC2l_hy-v3roY",
+            authDomain: "spin-wala-5a9c9.firebaseapp.com",
+            databaseURL: "https://spin-wala-5a9c9-default-rtdb.firebaseio.com",
+            projectId: "spin-wala-5a9c9",
+            storageBucket: "spin-wala-5a9c9.firebasestorage.app",
+            messagingSenderId: "601118443046",
+            appId: "1:601118443046:web:44303537a7ab825bfd48e7",
+            measurementId: "G-PLTB6LCPFE"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+    </script>
+
+    <!-- Ad Loading Screen -->
+    <div id="ad-loading">
+        <div class="loader"></div>
+        <p class="mt-4 text-white font-bold">Loading Ad...</p>
+    </div>
+
+    <!-- Auth Screen -->
+    <div id="auth-screen" class="fixed inset-0 bg-[#0f172a] z-[100] flex flex-col items-center justify-center p-6">
+        <div class="w-20 h-20 bg-indigo-600 rounded-2xl flex items-center justify-center mb-6 shadow-lg shadow-indigo-500/50">
+            <i class="fas fa-gift text-4xl text-white"></i>
+        </div>
+        <h1 class="text-3xl font-bold mb-2">EarnPro</h1>
+        <p class="text-gray-400 mb-8">Login to sync your balance</p>
+        
+        <input id="login-email" type="email" placeholder="Email" class="w-full p-4 rounded-xl bg-gray-800 border border-gray-700 mb-3 text-white">
+        <input id="login-pass" type="password" placeholder="Password" class="w-full p-4 rounded-xl bg-gray-800 border border-gray-700 mb-6 text-white">
+        
+        <button onclick="handleLogin()" class="w-full bg-indigo-600 py-4 rounded-xl font-bold shadow-lg shadow-indigo-600/30">Login / Register</button>
+        <p class="text-xs text-gray-500 mt-4">If account doesn't exist, it will be created automatically.</p>
+    </div>
+
+    <!-- Main App -->
+    <div id="app-screen" class="hidden flex flex-col h-full max-w-md mx-auto relative">
+        <!-- Header -->
+        <header class="p-6 pt-12 flex justify-between items-center glass sticky top-0 z-40 rounded-b-2xl">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-indigo-600 rounded-full flex items-center justify-center font-bold text-lg" id="avatar">U</div>
+                <div>
+                    <h2 class="font-bold text-lg" id="username">User</h2>
+                    <p class="text-xs text-green-400">● Online</p>
+                </div>
+            </div>
+            <div class="bg-gray-800 px-4 py-2 rounded-full border border-gray-700 flex items-center gap-2">
+                <i class="fas fa-coins text-yellow-400"></i>
+                <span class="font-bold" id="balance">0</span>
+            </div>
+        </header>
+
+        <!-- Content -->
+        <main class="flex-1 overflow-y-auto p-6 pb-24 space-y-4">
+            <!-- Banner -->
+            <div class="bg-gradient-to-r from-indigo-600 to-purple-600 p-6 rounded-2xl shadow-lg relative overflow-hidden">
+                <div class="relative z-10">
+                    <p class="text-indigo-200 text-sm">Total Balance</p>
+                    <h1 class="text-4xl font-bold mt-1" id="balance-lg">0</h1>
+                </div>
+                <i class="fas fa-wallet absolute -right-4 -bottom-4 text-8xl opacity-20"></i>
+            </div>
+
+            <!-- Grid -->
+            <div class="grid grid-cols-2 gap-4">
+                <div onclick="showAdAndRun('spin')" class="glass p-4 rounded-2xl flex flex-col items-center gap-2 cursor-pointer active:scale-95 transition">
+                    <i class="fas fa-dharmachakra text-3xl text-pink-500"></i>
+                    <span class="font-bold">Spin</span>
+                </div>
+                <div onclick="showAdAndRun('scratch')" class="glass p-4 rounded-2xl flex flex-col items-center gap-2 cursor-pointer active:scale-95 transition">
+                    <i class="fas fa-ticket-alt text-3xl text-yellow-500"></i>
+                    <span class="font-bold">Scratch</span>
+                </div>
+                <div onclick="showAdAndRun('video')" class="glass p-4 rounded-2xl flex flex-col items-center gap-2 cursor-pointer active:scale-95 transition">
+                    <i class="fas fa-play-circle text-3xl text-red-500"></i>
+                    <span class="font-bold">Watch Ad</span>
+                </div>
+                <div onclick="openPage('profile')" class="glass p-4 rounded-2xl flex flex-col items-center gap-2 cursor-pointer active:scale-95 transition">
+                    <i class="fas fa-user text-3xl text-blue-500"></i>
+                    <span class="font-bold">Profile</span>
+                </div>
+            </div>
+            
+            <div class="glass p-4 rounded-2xl">
+                <h3 class="font-bold mb-2">Your User ID</h3>
+                <p class="text-xs text-gray-400 break-all" id="user-uid">...</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- Pages -->
+    
+    <!-- Profile & Policies -->
+    <div id="page-profile" class="page">
+        <div class="p-6 pt-12">
+            <button onclick="closePage('page-profile')" class="mb-6 w-10 h-10 bg-gray-800 rounded-full"><i class="fas fa-arrow-left"></i></button>
+            <h2 class="text-2xl font-bold mb-6">Profile & Settings</h2>
+            
+            <div class="space-y-3">
+                <div class="glass p-4 rounded-xl flex justify-between" onclick="alert('Privacy Policy:\nWe collect email for login and balance sync. Data is stored on Firebase.')">
+                    <span>Privacy Policy</span> <i class="fas fa-chevron-right text-gray-500"></i>
+                </div>
+                <div class="glass p-4 rounded-xl flex justify-between" onclick="alert('Terms:\nDo not use bots. Multiple accounts allowed but abuse leads to ban.')">
+                    <span>Terms & Conditions</span> <i class="fas fa-chevron-right text-gray-500"></i>
+                </div>
+                <div class="glass p-4 rounded-xl flex justify-between" onclick="alert('Contact:\nEmail: support@earnpro.com')">
+                    <span>Contact Us</span> <i class="fas fa-chevron-right text-gray-500"></i>
+                </div>
+                <button onclick="logout()" class="w-full bg-red-600 py-4 rounded-xl font-bold mt-8">Log Out</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- ADS LOGIC (Monetag) ---
+        function showRewardAd(rewardType) {
+            const loading = document.getElementById('ad-loading');
+            loading.style.display = 'flex';
+
+            if (typeof show_10577774 === 'function') {
+                // Call Rewarded Interstitial
+                show_10577774().then(() => {
+                    loading.style.display = 'none';
+                    // Ad finished, give reward
+                    giveReward(rewardType);
+                }).catch(e => {
+                    loading.style.display = 'none';
+                    alert("Ad failed to load. Giving small reward anyway for testing.");
+                    giveReward(rewardType); // Fallback for testing if adblock is on
+                });
+            } else {
+                loading.style.display = 'none';
+                alert("Ads not ready. Check internet or domain.");
+                giveReward(rewardType); // Fallback
+            }
+        }
+
+        function showAdAndRun(type) {
+            showRewardAd(type);
+        }
+
+        // --- FIREBASE LOGIC ---
+        let currentUser = null;
+        let userPath = null;
+
+        function sanitizeEmail(email) {
+            return email.replace(/[.#$[\]]/g, ','); // Firebase keys can't have dots
+        }
+
+        function handleLogin() {
+            const email = document.getElementById('login-email').value;
+            const pass = document.getElementById('login-pass').value;
+
+            if(!email || !pass) return alert("Fill all fields");
+
+            const uid = sanitizeEmail(email);
+            userPath = 'users/' + uid;
+
+            // Check if user exists
+            db.ref(userPath).once('value', snapshot => {
+                if (snapshot.exists()) {
+                    // Login
+                    const data = snapshot.val();
+                    if(data.password === pass) {
+                        loginSuccess(data, uid);
+                    } else {
+                        alert("Wrong password!");
+                    }
+                } else {
+                    // Register
+                    const newUser = {
+                        email: email,
+                        password: pass,
+                        balance: 0,
+                        joined: new Date().toISOString()
+                    };
+                    db.ref(userPath).set(newUser);
+                    loginSuccess(newUser, uid);
+                }
+            });
+        }
+
+        function loginSuccess(userData, uid) {
+            currentUser = userData;
+            document.getElementById('auth-screen').style.display = 'none';
+            document.getElementById('app-screen').classList.remove('hidden');
+            
+            document.getElementById('username').innerText = userData.email.split('@')[0];
+            document.getElementById('avatar').innerText = userData.email[0].toUpperCase();
+            document.getElementById('user-uid').innerText = uid;
+
+            // REALTIME LISTENER (The magic part)
+            db.ref(userPath + '/balance').on('value', (snap) => {
+                const bal = snap.val() || 0;
+                document.getElementById('balance').innerText = bal;
+                document.getElementById('balance-lg').innerText = bal;
+                currentUser.balance = bal;
+            });
+
+            // Start In-App Ads Logic
+            initInAppAds();
+        }
+
+        function giveReward(type) {
+            let amount = 0;
+            if(type === 'spin') amount = Math.floor(Math.random() * 50) + 10;
+            if(type === 'scratch') amount = Math.floor(Math.random() * 30) + 5;
+            if(type === 'video') amount = 100;
+
+            const newBal = (currentUser.balance || 0) + amount;
+            
+            // Update Firebase
+            db.ref(userPath).update({
+                balance: newBal
+            }).then(() => {
+                alert(`Success! You earned ${amount} coins.`);
+            });
+        }
+
+        function logout() {
+            location.reload();
+        }
+
+        function openPage(id) { document.getElementById('page-' + id).classList.add('active'); }
+        function closePage(id) { document.getElementById(id).classList.remove('active'); }
+
+        function initInAppAds() {
+            if (typeof show_10577774 === 'function') {
+                show_10577774({
+                    type: 'inApp',
+                    inAppSettings: {
+                        frequency: 2,
+                        capping: 0.1,
+                        interval: 30,
+                        timeout: 5,
+                        everyPage: false
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>
